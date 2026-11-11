@@ -650,6 +650,26 @@ void rist_create_socket(struct rist_peer *peer)
 			peer->local_port = peer->config.local_port;
 		else
 			peer->local_port = 32768 + (get_cctx(peer)->peer_counter % 28232);
+		if (peer->iface_dev[0] != '\0') {
+#ifdef __linux__
+			struct ifreq ifr = {0};
+			memcpy(ifr.ifr_name, peer->iface_dev, IF_NAMESIZE);
+			if (setsockopt(peer->sd, SOL_SOCKET, SO_BINDTODEVICE, &ifr, sizeof(ifr)) != 0)
+				rist_log_priv(get_cctx(peer), RIST_LOG_WARN, "Couldn't bind to device %s: %s\n", peer->iface_dev, strerror(errno));
+			else
+				rist_log_priv(get_cctx(peer), RIST_LOG_INFO, "Bound socket to device %s\n", peer->iface_dev);
+#elif defined(__APPLE__)
+			int idx = if_nametoindex(peer->iface_dev);
+			int proto = peer->u.address.sa_family == AF_INET ? IPPROTO_IP : IPPROTO_IPV6;
+			int bound = peer->u.address.sa_family == AF_INET ? IP_BOUND_IF : IPV6_BOUND_IF;
+			if (idx == 0 || setsockopt(peer->sd, proto, bound, &idx, sizeof(idx)) != 0)
+				rist_log_priv(get_cctx(peer), RIST_LOG_WARN, "Couldn't bind to device %s: %s\n", peer->iface_dev, strerror(errno));
+			else
+				rist_log_priv(get_cctx(peer), RIST_LOG_INFO, "Bound socket to device %s\n", peer->iface_dev);
+#else
+			rist_log_priv(get_cctx(peer), RIST_LOG_INFO, "Device binding is not available on this platform (%s)\n", peer->iface_dev);
+#endif
+		}
 #ifdef _WIN32
 		udpsocket_set_nonblocking(peer->sd);
 #endif

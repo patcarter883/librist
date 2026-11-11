@@ -119,6 +119,9 @@ struct rist_peer_config
 	int initiate_conn;
 	char address[RIST_MAX_STRING_LONG];
 	char miface[RIST_MAX_STRING_SHORT];
+	/* Device to bind the socket to (`iface_dev=`). Applies on top of `miface`
+	 * so a multi-WAN sender can pin egress as well as the source address. */
+	char iface_dev[RIST_MAX_STRING_SHORT];
 	uint16_t physical_port;
 
 	/* The virtual destination port is not used for simple profile */

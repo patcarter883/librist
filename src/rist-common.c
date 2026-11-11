@@ -194,6 +194,8 @@ int parse_url_options(const char* url, struct rist_peer_config *output_peer_conf
 					output_peer_config->recovery_length_max = temp;
 			} else if (strcmp( url_params[i].key, RIST_URL_PARAM_MIFACE ) == 0) {
 				strncpy((void *)output_peer_config->miface, val, 128-1);
+			} else if (strcmp( url_params[i].key, RIST_URL_PARAM_IFACE_DEV ) == 0) {
+				strncpy((void *)output_peer_config->iface_dev, val, RIST_MAX_STRING_SHORT-1);
 			} else if (output_peer_config->version >= 2 && strcmp(url_params[i].key, RIST_URL_PARAM_MCAST_TTL) == 0) {
 				int temp = atoi(val);
 				if (temp > 0 && temp <= 255)
@@ -1699,6 +1701,8 @@ struct rist_peer *_librist_peer_create_common(struct rist_common_ctx *cctx, stru
 
 	strncpy(&p->miface[0], config->miface, RIST_MAX_STRING_SHORT);
 	p->miface[RIST_MAX_STRING_SHORT - 1] = '\0';
+	strncpy(&p->iface_dev[0], config->iface_dev, RIST_MAX_STRING_SHORT);
+	p->iface_dev[RIST_MAX_STRING_SHORT - 1] = '\0';
 	strncpy(&p->cname[0], config->cname, RIST_MAX_STRING_SHORT);
 	p->cname[RIST_MAX_STRING_SHORT - 1] = '\0';
 	if (config->address_family && rist_set_manual_sockdata(p, config)) {

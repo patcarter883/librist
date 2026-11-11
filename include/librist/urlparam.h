@@ -23,6 +23,10 @@
 #define RIST_URL_PARAM_WEIGHT "weight"
 #define RIST_URL_PARAM_RECOVERY_PRIORITY "recovery-priority"
 #define RIST_URL_PARAM_MIFACE "miface"
+/* Device to bind the peer socket to, in addition to `miface`'s source
+ * address. A source-address bind does not force egress on platforms with a
+ * weak host model (Linux), so multi-WAN senders need both. */
+#define RIST_URL_PARAM_IFACE_DEV "iface_dev"
 #define RIST_URL_PARAM_MCAST_TTL "ttl"
 #define RIST_URL_PARAM_MCAST_SOURCE "source"
 #define RIST_URL_PARAM_SESSION_TIMEOUT "session-timeout"

@@ -769,6 +769,7 @@ struct rist_peer {
 	uint16_t address_family;
 	uint16_t state;
 	char miface[128];
+	char iface_dev[128];
 
 	/* Events */
 	struct timeval expire;

@@ -79,6 +79,23 @@ int main(void)
 	      rist_flow_reanchor_check(MAX - 15000, MAX, BUF, 1000, 1000 + 10 * BUF),
 	      RIST_REANCHOR_FORCED);
 
+	/* A Main<->Advanced framing switch moves source_time between two very
+	 * different domains (a 90kHz RTP counter vs an arrival-anchored NTP
+	 * clock). The receiver re-base clears max_source_time so the first
+	 * packet in the new domain anchors freely instead of being measured
+	 * against the old one. Around an Advanced->Main down-transition that
+	 * fresh value is tiny next to the old huge max: without the clear the
+	 * check would WAIT a whole buffer window and then FORCE, stalling the
+	 * flow. Prove both halves of that. */
+	uint64_t old_adv_max = 9480000000000000000ULL; /* arrival-anchored NTP ticks */
+	uint64_t new_main_time = 64107443882738ULL; /* convertRTPtoNTP of 90kHz */
+	check("no_clear_stalls_down_transition",
+	      rist_flow_reanchor_check(new_main_time, old_adv_max, BUF, 0, 5000),
+	      RIST_REANCHOR_WAIT);
+	check("clear_anchors_new_domain",
+	      rist_flow_reanchor_check(new_main_time, 0, BUF, 0, 5000),
+	      RIST_REANCHOR_OK);
+
 	if (failures == 0) {
 		printf("OK\n");
 		return 0;

@@ -2350,21 +2350,35 @@ static void rist_receiver_recv_data(struct rist_peer *peer, uint32_t seq, uint32
 	 * Main-framed (16-bit) source: track the actual wire framing of the data
 	 * so the seq/wrap math matches. Simple/Main are always 16-bit.
 	 *
-	 * TR-06-3 Section 9 lets a flow switch framing mid-stream (Main->Advanced
-	 * upgrade once the peer advertises I=1, or a legacy Main-only source that
-	 * never upgrades). The two framings carry different seq widths AND
-	 * timestamp encodings, so mixing them in one flow corrupts the timing
-	 * baseline. Treat a framing change like a flow-id change: drop the old
-	 * baseline so the next enqueue re-derives time_offset and the seq->idx
-	 * mapping from the new framing instead of blending the two. */
-	if (ctx->common.profile >= RIST_PROFILE_ADVANCED && peer->flow &&
-	    peer->flow->short_seq != pkt_short_seq) {
+	 * TR-06-3 Section 9 lets a flow switch framing mid-stream: an Advanced
+	 * peer starts Main-framed and upgrades once it sees our I=1 keepalive,
+	 * so the same flow sees Main GRE data then Advanced DIRECT data ~60ms
+	 * apart. The two framings carry seq numbers of different widths and
+	 * source_time in different domains (Main: convertRTPtoNTP of a 90kHz RTP
+	 * counter; Advanced: an arrival-anchored NTP clock), so mixing them in
+	 * one flow corrupts the timing baseline.
+	 *
+	 * Only a live in-order packet may drive the switch: a retransmit during
+	 * the transition window can still arrive in the old framing and would
+	 * flap the flow straight back, re-basing the queue over and over so it
+	 * never refills. Drop every piece of baseline state that lives in the
+	 * old domain, not just the queue flag: max_source_time/reanchor state
+	 * would otherwise make a down-transition stall a full buffer window in
+	 * rist_flow_reanchor_check() before forcing an anchor, and stale drift
+	 * samples would blend into a bogus offset correction. The next enqueue
+	 * re-derives time_offset and the seq->idx mapping cleanly. */
+	if (RIST_UNLIKELY(!retry && ctx->common.profile >= RIST_PROFILE_ADVANCED &&
+	    peer->flow && peer->flow->short_seq != pkt_short_seq)) {
+		struct rist_flow *f = peer->flow;
 		rist_log_priv(&ctx->common, RIST_LOG_INFO,
 			"Flow %u wire framing changed to %s sequence numbers, "
 			"resetting flow timing baseline\n",
-			peer->flow->flow_id, pkt_short_seq ? "16-bit" : "32-bit");
-		peer->flow->short_seq = pkt_short_seq;
-		peer->flow->receiver_queue_has_items = false;
+			f->flow_id, pkt_short_seq ? "16-bit" : "32-bit");
+		f->short_seq = pkt_short_seq;
+		f->receiver_queue_has_items = false;
+		f->max_source_time = 0;
+		f->reanchor_wait_since = 0;
+		f->offset_recalc_sample_count = 0;
 	}
 
 	//rist_log_priv(&ctx->common, RIST_LOG_ERROR,
